@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mô phỏng Redmi K60</title>
+<meta name="claude:search" content="Mô phỏng tương tác quá nhiệt của điện thoại Redmi K60. Kéo thanh trượt để chỉnh phần trăm tải CPU, xem nhiệt độ, FPS và biểu đồ nhiệt thay đổi theo thời gian thực. Khi quá tải, máy bốc cháy và phát nổ, rồi có nút khôi phục. Giống một màn hình theo dõi hiệu năng hoặc stress test điện thoại, dạng đồ chơi.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c0e13;--panel:#151922;--line:#262c38;--ink:#eef1f6;--dim:#9aa3b2;--acc:#ff6a1a;--cool:#3fb6ff;--warn:#ffb21a;--hot:#ff3b30}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1{font:700 clamp(30px,4.6vw,48px)/1.05 "Space Grotesk",system-ui,sans-serif;margin:0 0 6px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:auto}
+.sub{color:var(--dim);margin:0 0 28px;max-width:62ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(20px,4vw,56px);align-items:center}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+
+/* phone */
+.stage{position:relative;display:grid;place-items:center;padding:24px 0;min-height:560px}
+.halo{position:absolute;width:78%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,var(--glow,rgba(63,182,255,.25)) 0%,transparent 65%);transition:background .4s}
+.phone{position:relative;width:min(270px,70vw);aspect-ratio:9/19.5;border-radius:38px;background:linear-gradient(145deg,#3a3f4a,#16191f 55%,#2a2e36);padding:11px;box-shadow:0 30px 60px -20px #000,inset 0 0 0 1.5px #5a606c,inset 0 0 0 4px #1a1d23}
+.phone::before{content:"";position:absolute;right:-4px;top:22%;width:4px;height:12%;border-radius:0 3px 3px 0;background:#4a505b;box-shadow:0 70px 0 #4a505b}
+.screen{position:relative;width:100%;height:100%;border-radius:29px;overflow:hidden;background:#000}
+.screen canvas{width:100%;height:100%;display:block}
+.cam{position:absolute;top:12px;left:50%;translate:-50% 0;width:11px;height:11px;border-radius:50%;background:#050608;box-shadow:inset 0 0 0 2px #1c2230;z-index:3}
+.osd{position:absolute;top:30px;left:12px;z-index:3;font:600 12px/1.35 "Space Grotesk",monospace;color:#7dff9b;background:rgba(0,0,0,.45);padding:5px 8px;border-radius:8px}
+.toast{position:absolute;left:10px;right:10px;bottom:16px;z-index:3;padding:9px 11px;border-radius:12px;background:rgba(20,22,28,.88);font-size:13px;line-height:1.35;opacity:0;translate:0 10px;transition:.3s}
+.toast.on{opacity:1;translate:0 0}
+.cracks{position:absolute;inset:0;z-index:4;opacity:0;pointer-events:none}
+.fx{position:absolute;inset:-30% -40%;width:180%;height:160%;pointer-events:none;z-index:5}
+.phone.shake{animation:shake .12s infinite}
+.phone.dead{background:linear-gradient(145deg,#2a1d18,#0b0806 55%,#1d1410);box-shadow:0 30px 60px -20px #000,inset 0 0 0 1.5px #3a2a22}
+.phone.dead .cracks{opacity:1}
+.phone.dead .screen canvas,.phone.dead .osd{opacity:0}
+@keyframes shake{0%{translate:1px 0;rotate:.4deg}50%{translate:-1.5px 1px;rotate:-.5deg}100%{translate:1px -1px;rotate:.2deg}}
+.label{position:absolute;bottom:-4px;font:500 13px "Space Grotesk",sans-serif;color:var(--dim)}
+
+/* controls */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:clamp(18px,3vw,28px)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:22px}
+.stat b{display:block;font:700 clamp(30px,5vw,44px)/1 "Space Grotesk",sans-serif;transition:color .3s}
+.stat span{color:var(--dim);font-size:14px}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+label{font-weight:600}
+.big{font:700 22px "Space Grotesk",sans-serif;color:var(--acc)}
+input[type=range]{width:100%;height:44px;margin:4px 0 2px;-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:6px;background:linear-gradient(90deg,var(--cool),var(--warn) 70%,var(--hot) 88%)}
+input[type=range]::-moz-range-track{height:10px;border-radius:6px;background:linear-gradient(90deg,var(--cool),var(--warn) 70%,var(--hot) 88%)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-9px;border-radius:50%;background:#fff;border:4px solid var(--acc)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:4px solid var(--acc)}
+input:focus-visible,button:focus-visible{outline:3px solid var(--cool);outline-offset:3px}
+input:disabled{opacity:.4;cursor:not-allowed}
+.ticks{display:flex;justify-content:space-between;color:var(--dim);font-size:13px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 20px}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:#1d222c;color:var(--ink);cursor:pointer}
+button:hover{background:#252b37}
+button:disabled{opacity:.4;cursor:not-allowed}
+#reset{width:100%;background:var(--acc);border-color:var(--acc);color:#1a0b02;font-size:16px}
+#reset:hover{background:#ff8442}
+.state{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-weight:600}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--cool);flex:none}
+.chart{margin:4px 0 18px}
+.chart canvas{width:100%;height:120px;display:block;border-radius:12px;background:#0f1218}
+.meter{height:8px;border-radius:5px;background:#0f1218;overflow:hidden;margin-top:6px}
+.meter i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.note{color:var(--dim);font-size:13px;margin:14px 0 0}
+.specs{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--dim);font-size:14px;margin-top:22px}
+.specs b{color:var(--ink);font-weight:600}
+@media(prefers-reduced-motion:reduce){.phone.shake{animation:none}.toast{transition:none}}
+</style>
+</head>
+<body>
+<main class="band"><div class="wrap">
+  <h1>Redmi K60 chịu tải được bao lâu?</h1>
+  <p class="sub">Kéo tải CPU lên và theo dõi nhiệt độ, FPS. Trên 70°C máy bắt đầu hạ xung, trên 85°C là vùng nguy hiểm, chạm 100°C thì máy phát nổ.</p>
+
+  <div class="grid">
+    <div class="stage">
+      <div class="halo" id="halo"></div>
+      <div class="phone" id="phone">
+        <div class="screen">
+          <div class="cam"></div>
+          <div class="osd" id="osd">120 FPS<br>CPU 0%<br>32.0°C</div>
+          <canvas id="scr"></canvas>
+          <div class="toast" id="toast"></div>
+          <svg class="cracks" viewBox="0 0 100 200" preserveAspectRatio="none" aria-hidden="true">
+            <rect width="100" height="200" fill="#060504"/>
+            <g fill="none" stroke="#cfd6e0" stroke-width=".6" opacity=".75">
+              <path d="M58 92 L30 60 L22 28 M30 60 L8 70 M58 92 L90 70 L96 40 M90 70 L99 88 M58 92 L70 140 L62 182 M70 140 L94 160 M58 92 L20 120 L4 150 M20 120 L26 168 L14 198 M58 92 L44 100 L40 140"/>
+              <circle cx="58" cy="92" r="6"/><circle cx="58" cy="92" r="13"/>
+            </g>
+            <ellipse cx="58" cy="92" rx="22" ry="18" fill="#2b120a" opacity=".6"/>
+          </svg>
+        </div>
+      </div>
+      <canvas class="fx" id="fx" aria-hidden="true"></canvas>
+      <div class="label">Redmi K60 · mô phỏng</div>
+    </div>
+
+    <section class="panel" aria-label="Bảng điều khiển">
+      <p class="state"><span class="dot" id="dot"></span><span id="stateTxt">Mát, chạy mượt</span></p>
+      <div class="stats">
+        <div class="stat"><b id="tVal">32.0°</b><span>Nhiệt độ SoC</span></div>
+        <div class="stat"><b id="fVal">120</b><span>FPS</span></div>
+        <div class="stat"><b id="cVal">2.0</b><span>GHz xung nhịp</span></div>
+      </div>
+
+      <div class="row"><label for="load">Tải CPU</label><span class="big" id="lVal">35%</span></div>
+      <input type="range" id="load" min="0" max="100" value="35" aria-describedby="hint">
+      <div class="ticks"><span>Nghỉ</span><span>Chơi game</span><span>Stress test</span></div>
+
+      <div class="presets" id="presets"></div>
+
+      <div class="row"><span>Nhiệt độ 60 giây gần nhất</span><span id="peak" style="color:var(--dim);font-size:14px">Đỉnh 32°C</span></div>
+      <div class="chart"><canvas id="chart"></canvas></div>
+
+      <div class="row"><span>Mức nguy hiểm</span><span id="riskTxt" style="color:var(--dim);font-size:14px">0%</span></div>
+      <div class="meter"><i id="risk"></i></div>
+
+      <p class="note" id="hint">Giữ tải trên khoảng 85% đủ lâu là máy sẽ nổ.</p>
+      <div style="margin-top:18px"><button id="reset">Khôi phục điện thoại</button></div>
+
+      <div class="specs"><span><b>Snapdragon 8+ Gen 1</b></span><span><b>120 Hz</b> màn 2K</span><span><b>5500 mAh</b></span></div>
+      <p class="note">Mô phỏng vui với số liệu tự đặt, không phản ánh nhiệt độ hay độ an toàn thật của máy.</p>
+    </section>
+  </div>
+</div></main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const phone=$('phone'),scr=$('scr'),fx=$('fx'),chart=$('chart'),slider=$('load');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const AMB=30,BOOM=100;
+let s={load:35,temp:32,fps:120,dead:false,hist:[],peak:32};
+
+const presets=[['Nghỉ',5],['Lướt web',25],['Genshin',70],['Stress test',100]];
+$('presets').innerHTML=presets.map(([n,v])=>`<button data-v="${v}">${n} · ${v}%</button>`).join('');
+$('presets').onclick=e=>{const b=e.target.closest('button');if(b&&!s.dead){slider.value=b.dataset.v;s.load=+b.dataset.v;}};
+slider.oninput=()=>{s.load=+slider.value};
+
+function target(l){return AMB+l*.55+(l>80?(l-80)**1.6*.9:0)}
+function tcol(t){return t<55?'var(--cool)':t<70?'#7dd87a':t<85?'var(--warn)':'var(--hot)'}
+
+function size(c){const r=c.getBoundingClientRect(),d=devicePixelRatio||1;c.width=Math.max(1,r.width*d);c.height=Math.max(1,r.height*d)}
+const ro=new ResizeObserver(()=>{size(scr);size(chart);size(fx)});
+[scr,chart,fx].forEach(c=>ro.observe(c));
+
+/* screen: a little runner game drawn at the simulated FPS */
+const sc=scr.getContext('2d');let gx=0,frameAcc=0,stars=[...Array(40)].map(()=>[Math.random(),Math.random(),Math.random()*.6+.2]);
+function drawScreen(dt){
+  frameAcc+=dt;const step=1/Math.max(s.fps,1);
+  if(frameAcc<step)return;frameAcc%=step;
+  const w=scr.width,h=scr.height;gx+=step*(.25+s.load/180);
+  const g=sc.createLinearGradient(0,0,0,h);g.addColorStop(0,'#1b1036');g.addColorStop(1,'#ff6a1a');
+  sc.fillStyle=g;sc.fillRect(0,0,w,h);
+  sc.fillStyle='#fff';for(const st of stars){const x=((st[0]-gx*st[2]*.4)%1+1)%1*w;sc.globalAlpha=st[2];sc.fillRect(x,st[1]*h*.6,2,2)}
+  sc.globalAlpha=1;
+  for(let i=0;i<4;i++){const x=((i*.33-gx*.5)%1.32+1.32)%1.32*w-w*.16,bh=h*(.18+(i%3)*.07);sc.fillStyle='#120a1f';sc.fillRect(x,h*.78-bh,w*.22,bh)}
+  sc.fillStyle='#0b0614';sc.fillRect(0,h*.78,w,h*.22);
+  const jy=Math.abs(Math.sin(gx*9))*h*.08,px=w*.32,py=h*.78-h*.07-jy;
+  sc.fillStyle='#3fb6ff';sc.beginPath();sc.roundRect(px,py,w*.09,h*.07,6);sc.fill();
+  if(s.temp>85){sc.fillStyle=`rgba(255,40,20,${(s.temp-85)/40})`;sc.fillRect(0,0,w,h)}
+}
+
+/* explosion particles */
+const fc=fx.getContext('2d');let parts=[];
+function boom(){
+  const w=fx.width,h=fx.height,cx=w/2,cy=h*.42;
+  for(let i=0;i<(reduce?60:260);i++){const a=Math.random()*6.283,v=Math.random()*9+2;
+    parts.push({x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2,life:1,r:Math.random()*5+2,k:Math.random()<.25?'smoke':Math.random()<.5?'shard':'fire'})}
+}
+function drawFx(){
+  const w=fx.width,h=fx.height;fc.clearRect(0,0,w,h);
+  if(s.dead&&Math.random()<.6)parts.push({x:w/2+(Math.random()-.5)*w*.18,y:h*.5,vx:(Math.random()-.5)*1.2,vy:-Math.random()*2-1,life:1,r:Math.random()*8+6,k:Math.random()<.5?'smoke':'fire'});
+  parts=parts.filter(p=>p.life>0);
+  for(const p of parts){
+    p.x+=p.vx;p.y+=p.vy;p.vy+=p.k==='shard'?.25:p.k==='smoke'?-.03:.02;p.vx*=.98;p.life-=p.k==='smoke'?.008:.018;
+    fc.globalAlpha=Math.max(p.life,0);
+    if(p.k==='fire'){fc.fillStyle=`hsl(${20+p.life*30},100%,${45+p.life*20}%)`;fc.beginPath();fc.arc(p.x,p.y,p.r*(1.2-p.life*.4),0,6.283);fc.fill()}
+    else if(p.k==='smoke'){fc.fillStyle='#3a3530';fc.beginPath();fc.arc(p.x,p.y,p.r*(2-p.life),0,6.283);fc.fill()}
+    else{fc.fillStyle='#9aa3b2';fc.fillRect(p.x,p.y,p.r,p.r*.5)}
+  }
+  fc.globalAlpha=1;
+}
+
+function drawChart(){
+  const c=chart.getContext('2d'),w=chart.width,h=chart.height,d=devicePixelRatio||1,H=s.hist;
+  c.clearRect(0,0,w,h);const y=t=>h-(Math.min(t,130)-20)/110*h;
+  c.strokeStyle='rgba(255,59,48,.5)';c.setLineDash([4*d,4*d]);c.beginPath();c.moveTo(0,y(BOOM));c.lineTo(w,y(BOOM));c.stroke();
+  c.strokeStyle='rgba(255,178,26,.35)';c.beginPath();c.moveTo(0,y(70));c.lineTo(w,y(70));c.stroke();c.setLineDash([]);
+  c.fillStyle='#9aa3b2';c.font=`${12*d}px Inter,sans-serif`;c.fillText('100°C nổ',6*d,y(BOOM)-5*d);c.fillText('70°C hạ xung',6*d,y(70)-5*d);
+  if(H.length<2)return;
+  c.lineWidth=2.5*d;c.strokeStyle=getComputedStyle($('tVal')).color;c.beginPath();
+  H.forEach((t,i)=>{const x=i/(120-1)*w;i?c.lineTo(x,y(t)):c.moveTo(x,y(t))});c.stroke();
+}
+
+let toastT=0;
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2600)}
+let lastZone=0;
+
+function setUI(){
+  const t=s.temp,col=tcol(t);
+  $('tVal').textContent=s.dead?'—':t.toFixed(1)+'°';$('tVal').style.color=col;
+  $('fVal').textContent=s.dead?'0':Math.round(s.fps);$('fVal').style.color=s.fps<60?'var(--hot)':s.fps<100?'var(--warn)':'';
+  const ghz=s.dead?0:(.6+2.6*Math.min(s.load,90)/90)*(t>70?Math.max(.35,1-(t-70)/40):1);
+  $('cVal').textContent=ghz.toFixed(1);
+  $('lVal').textContent=s.load+'%';
+  $('osd').innerHTML=`${Math.round(s.fps)} FPS<br>CPU ${s.load}%<br>${t.toFixed(1)}°C`;
+  $('osd').style.color=t>85?'#ff6b5e':t>70?'#ffd166':'#7dff9b';
+  const risk=Math.max(0,Math.min(100,(t-70)/(BOOM-70)*100));
+  $('risk').style.width=(s.dead?100:risk)+'%';$('risk').style.background=risk>60?'var(--hot)':'var(--warn)';
+  $('riskTxt').textContent=s.dead?'Đã nổ':Math.round(risk)+'%';
+  $('peak').textContent='Đỉnh '+Math.round(s.peak)+'°C';
+  $('dot').style.background=s.dead?'#555':col;
+  $('stateTxt').textContent=s.dead?'Máy đã cháy nổ. Bấm khôi phục.':t<55?'Mát, chạy mượt':t<70?'Ấm, vẫn ổn':t<85?'Nóng, đang hạ xung':'Quá nhiệt! Sắp nổ';
+  const g=t<55?'rgba(63,182,255,.25)':t<70?'rgba(125,216,122,.25)':t<85?'rgba(255,178,26,.35)':'rgba(255,59,48,.55)';
+  $('halo').style.setProperty('--glow',s.dead?'rgba(255,90,20,.45)':g);
+  phone.classList.toggle('shake',!s.dead&&t>90&&!reduce);
+  const z=t<70?0:t<85?1:2;
+  if(!s.dead&&z>lastZone)toast(z===1?'Nhiệt độ cao: giảm hiệu năng để bảo vệ máy.':'Cảnh báo! Máy quá nóng, hãy giảm tải ngay.');
+  lastZone=z;
+}
+
+function explode(){
+  s.dead=true;s.fps=0;boom();phone.classList.add('dead');phone.classList.remove('shake');
+  slider.disabled=true;document.querySelectorAll('#presets button').forEach(b=>b.disabled=true);
+  $('reset').focus({preventScroll:true});
+}
+$('reset').onclick=()=>{
+  s={load:35,temp:32,fps:120,dead:false,hist:[],peak:32};parts=[];lastZone=0;
+  slider.value=35;slider.disabled=false;document.querySelectorAll('#presets button').forEach(b=>b.disabled=false);
+  phone.classList.remove('dead');$('toast').classList.remove('on');toast('Đã khôi phục. Máy như mới.');
+};
+
+let prev=performance.now(),histAcc=0,uiAcc=0;
+function loop(now){
+  const dt=Math.min((now-prev)/1000,.1);prev=now;
+  if(!s.dead){
+    const tg=target(s.load),k=tg>s.temp?.22:.12;
+    s.temp+=(tg-s.temp)*k*dt;s.peak=Math.max(s.peak,s.temp);
+    const need=s.load<20?60+s.load*3:120;
+    const thr=s.temp>70?Math.max(.25,1-(s.temp-70)/36):1;
+    s.fps=Math.max(5,Math.min(120,need*thr-(s.load>95?8:0)+(Math.random()-.5)*4));
+    if(s.temp>=BOOM)explode();
+  }
+  histAcc+=dt;if(histAcc>=.5){histAcc=0;s.hist.push(s.dead?Math.max(AMB,(s.hist.at(-1)||AMB)-1.5):s.temp);if(s.hist.length>120)s.hist.shift();drawChart()}
+  uiAcc+=dt;if(uiAcc>=.1){uiAcc=0;setUI()}
+  if(!s.dead)drawScreen(dt);
+  drawFx();
+  requestAnimationFrame(loop);
+}
+setUI();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
